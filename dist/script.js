@@ -1,87 +1,58 @@
-const usersStore = defineStore('users', ({signal, computed, effect}) => {
 
-    const data = signal([{ 
-        name:'Иван',
-        birth:'10.01.2000' 
-    }]);
+defineStore('users', ({signal, computed, effect}) => {
 
-    const users = computed(() => {
-        let userData = JSON.parse(JSON.stringify(data?.value));
-        return userData.map(user => {
-            let birth = new Date(user.birth);
-            user.age = (new Date()).getFullYear() - birth.getFullYear();
-            return user;
-        });
-    });
+    const items = signal([]);
+    const count = computed(() => items.value.length)
+    const add = (user = {}) => items.value = [ ...items.value,  user ];
 
-    const count = computed(() => users.value.length)
-
-    const addUser = (
-        name = 'Имя', 
-        birth = '01.01.2000'
-    ) => {
-        data.value = [...data.value, {name, birth}]
-    };
+    add({ name:'Иван',  birth:'10.01.2000' })
   
-    effect(() => {
-        console.log('Изменилась инфа', users.value)
-    });
+    effect(() => console.log('Кол-во пользователей', count.value));
   
     return {
-        users,
+        items,
         count,
-        addUser,
+        add
     };
 })
 
-defineComponent('users-list', ({html, signal, self, useStore }) => {
+defineComponent('modal-component', ({html, useProps}) => {
+    return () => html`    `
+})
 
-    setTimeout(() => {
-        self.setAttribute('name', 'ivan')
-        console.log(self)
-    }, 2)
+defineComponent('user-item', ({html, useProps}) => {
+    const {data} = useProps(['data']);
+    return () => html`<pre>${JSON.stringify(data, null, 4)}</pre>`
+})
 
-    const {users, count, addUser} = useStore('users')
+defineComponent('users-list', ({html, signal, self, useStore, defineProps }) => {
 
-    const newUser = signal({
-        name:'',
-        birth:'',
-    })
-
-    const addNewUser = e => {
-        e.preventDefault();
-        addUser(newUser.value.name, newUser.value.birth)
-        newUser.value.name = '';
-        newUser.value.birth = ''
+    const userStore = useStore('users');
+    
+    const onSubmit = (event) => {
+        event.preventDefault();
+        const form = event.target;
+        const formData = new FormData(event.target);
+        const fields = Object.fromEntries(formData.entries());   
+        userStore.add(fields);
+        form.reset();
     }
 
     return () => html`
-        <div>Всего - ${count.value}</h1>
+        ${userStore.items.value.map(u => html`<user-item .data=${u}/>`)}
         <br>
         <div>
             <h3>Добавить пользователя</h3>
-            <form @submit="${addNewUser}" >
-                <input type="text" placeholder="Имя" class="input" required oninput=${(e) => newUser.value.name = e.target.value} >
+            <form onsubmit="${onSubmit}" >
+                <input type="text" placeholder="Имя" name="name" class="input" required  >
                 <br>
-                <input type="date" placeholder="Д.р" class="input" required onchange=${(e) => newUser.value.birth = e.target.value}>
+                <input type="date" placeholder="Д.р" name="birth" class="input" required >
                 <br>
                 <button type="submit" >Добавить</button>
             </form>
         </div>
-
         <br><br>
-        
-        <table border="1">
-            <tr>
-                <td>Имя</td>
-                <td>Д/Р</td>
-                <td>Возраст</td>
-            </tr>
-            ${users.value.map(user => html`<tr>
-                <td>${user.name}</td>
-                <td>${user.birth}</td>
-                <td>${user.age}</td>
-            </tr>`)}
-        </table>
     `
 })
+
+

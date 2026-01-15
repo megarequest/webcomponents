@@ -9,43 +9,22 @@ const componentRegistry = new WeakMap();
 
 export default function defineComponent(componentName = '', componentInit = () => {}) {
     return customElements.define(componentName, class extends HTMLElement {
+
         #cleanupEffects = [];
         #observer = null;
         #dataset = signal({});
         #innerHTMLRaw = '';
         #context = new Map();
+        #propsCodes = [];
+        #propsValues = signal([]);
 
         constructor() {
             super();
-            const self = this;
-
-            // Установка родительского компонента
             let parent = this.findParentComponent();
             parentContext.set(this, parent);
-
-            // Инициализация компонента
-            this.template = componentInit({
-                // Реактивность
-                signal, computed, effect, html,
-                // Хуки и контекст
-                onRender: (fn) => this.onRender = fn,
-                useStore,
-                // Шина событий
-                $on: this.$on.bind(this),
-                $off: this.$off.bind(this),
-                $emit: this.$emit.bind(this),
-                // Иерархия компонентов
-                $parent: () => parentContext.get(this),
-                $root: () => this.getRootComponent(),
-                // Контекст
-                $provide: (key, value) => this.#context.set(key, value),
-                $inject: (key) => this.injectFromContext(key),
-                // Ссылка на себя
-                self,
-            });
-
             componentRegistry.set(this, true);
         }
+  
 
         // ========== Публичные методы ========== //
 
@@ -97,14 +76,23 @@ export default function defineComponent(componentName = '', componentInit = () =
             return undefined;
         }
 
+        useProps(props){
+            const result = {};
+            props.forEach(p => result[p] = this[p])
+            return result
+        }
+
         // ========== Жизненный цикл ========== //
 
-        connectedCallback() {
+    
+        connectedCallback() {        
+            this.#innerHTMLRaw = this.innerHTML;
+            this.innerHTML = '';
+            this.#makeRender();
+
             setTimeout(() => {
-                this.#innerHTMLRaw = this.innerHTML;
-                this.innerHTML = '';
-                this.#makeRender();
-                if (this.onRender) this.#cleanupEffects.push(this.onRender(this));
+                
+                //if (this.onRender) this.#cleanupEffects.push(this.onRender(this));
             }, DEFAULT_DELAY);
 
             this.#setupDatasetObserver();
@@ -135,6 +123,22 @@ export default function defineComponent(componentName = '', componentInit = () =
         }
 
         #makeRender() {
+
+            // Инициализация компонента
+            this.template = componentInit({
+                signal, computed, effect, html,
+                useStore,
+                useProps: (props) => this.useProps(props),
+                $on: this.$on.bind(this),
+                $off: this.$off.bind(this),
+                $emit: this.$emit.bind(this),
+                useParent: () => parentContext.get(this),
+                useRoot: () => this.getRootComponent(),
+                useSelf: () => this,
+                $provide: (key, value) => this.#context.set(key, value),
+                $inject: (key) => this.injectFromContext(key),
+            });
+
             const render = reactive(effect);
             const cleanup = render(this, this.template);
             if (cleanup) {

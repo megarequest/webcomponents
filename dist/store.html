@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Complement</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="components/drop/drop.css">
+</head>
+<body>
+
+    <inc-button></inc-button>
+
+    <script src="bundle.js"></script>
+    <script>
+     
+        defineComponent('inc-button', ({html, computed, useStore}) => {
+           
+            const store = useStore('test');
+            console.log(store);
+
+            return () => html`
+                <button type="button" onclick="${() => store.value.inc()}">Кнопка</button>
+                <pre> ${JSON.stringify(store.value, null, 4)} </pre>
+            
+            `;
+        })
+
+        defineStore('test', ({signal, computed, effect}) => {
+            const list = signal([1,2,3]);
+            const inc = () => list.value = [...list.value, list.value.length + 1 ]
+            return {
+                list,
+                inc
+            };
+        })
+
+
+
+
+    </script>
+
+
+
+    <script src="script.js"></script>
+
+
+
+
+
+
+
+</body>
+</html>
